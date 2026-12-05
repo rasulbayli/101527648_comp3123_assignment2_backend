@@ -1,0 +1,130 @@
+{
+  "info": {
+    "_postman_id": "ba418d79-a3f3-4f6d-84b4-e3f58b8c99d7",
+    "name": "COMP3123 Assignment II API",
+    "description": "Success and failure coverage for signup/login, employee CRUD, owner-scoped search, profile-picture upload, authorization, and rate limiting. The optional final folder intentionally triggers the login/signup rate limit; run it last.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "runId", "value": "" },
+    { "key": "tokenA", "value": "" },
+    { "key": "tokenB", "value": "" },
+    { "key": "employeeA", "value": "" },
+    { "key": "employeeB", "value": "" }
+  ],
+  "event": [{
+    "listen": "prerequest",
+    "script": { "type": "text/javascript", "exec": [
+      "if (!pm.collectionVariables.get('runId')) {",
+      "  pm.collectionVariables.set('runId', `${Date.now()}${Math.floor(Math.random() * 1000)}`);",
+      "}"
+    ] }
+  }],
+  "item": [
+    {
+      "name": "01 · User A and employee CRUD",
+      "item": [
+        {
+          "name": "A · Sign up (201)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"username\": \"qaA_{{runId}}\",\n  \"email\": \"qa.a.{{runId}}@example.test\",\n  \"password\": \"TestOnly123!\"\n}" }, "url": "{{baseUrl}}/api/v1/user/signup" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('User A created', () => pm.response.to.have.status(201));"] } }]
+        },
+        {
+          "name": "A · Duplicate signup (409)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"username\": \"qaA_{{runId}}\",\n  \"email\": \"qa.a.{{runId}}@example.test\",\n  \"password\": \"TestOnly123!\"\n}" }, "url": "{{baseUrl}}/api/v1/user/signup" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Duplicate account rejected', () => pm.response.to.have.status(409));"] } }]
+        },
+        {
+          "name": "A · Login (200)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"username\": \"qaA_{{runId}}\",\n  \"password\": \"TestOnly123!\"\n}" }, "url": "{{baseUrl}}/api/v1/user/login" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Login returns a token', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().token).to.be.a('string'); pm.collectionVariables.set('tokenA', pm.response.json().token); });"] } }]
+        },
+        {
+          "name": "A · Create employee with picture (201)", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }], "body": { "mode": "formdata", "formdata": [
+            { "key": "first_name", "value": "Avery", "type": "text" }, { "key": "last_name", "value": "Example", "type": "text" }, { "key": "email", "value": "avery.{{runId}}@example.test", "type": "text" }, { "key": "position", "value": "Developer", "type": "text" }, { "key": "salary", "value": "80000", "type": "text" }, { "key": "date_of_joining", "value": "2026-01-15", "type": "text" }, { "key": "department", "value": "Engineering", "type": "text" }, { "key": "profile_picture", "type": "file", "src": "postman/fixtures/profile-test.png" }
+          ] }, "url": "{{baseUrl}}/api/v1/emp/employees" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Employee created with stored picture URL', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().employee.profile_picture).to.include('/uploads/'); pm.collectionVariables.set('employeeA', pm.response.json().employee._id); });"] } }]
+        },
+        {
+          "name": "A · List employees (only A)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/api/v1/emp/employees" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('User A receives only A records', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().employees).to.have.lengthOf(1); pm.expect(pm.response.json().employees[0].email).to.include('avery.'); });"] } }]
+        },
+        {
+          "name": "A · Search department (200)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/api/v1/emp/employees/search?department=engineering" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Department search is case insensitive and owner scoped', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().employees).to.have.lengthOf(1); });"] } }]
+        },
+        {
+          "name": "A · Search regex input is literal (200)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/api/v1/emp/employees/search?department=%5B.%2A%5D" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Search input is safely escaped', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().employees).to.have.lengthOf(0); });"] } }]
+        },
+        {
+          "name": "A · Read own employee (200)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/api/v1/emp/employees/{{employeeA}}" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Owner can read employee and photo path', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().employee.profile_picture).to.include('/uploads/'); });"] } }]
+        }
+      ]
+    },
+    {
+      "name": "02 · User B isolation",
+      "item": [
+        {
+          "name": "B · Sign up (201)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"username\": \"qaB_{{runId}}\",\n  \"email\": \"qa.b.{{runId}}@example.test\",\n  \"password\": \"TestOnly123!\"\n}" }, "url": "{{baseUrl}}/api/v1/user/signup" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('User B created', () => pm.response.to.have.status(201));"] } }]
+        },
+        {
+          "name": "B · Login (200)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"qa.b.{{runId}}@example.test\",\n  \"password\": \"TestOnly123!\"\n}" }, "url": "{{baseUrl}}/api/v1/user/login" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Email login returns a token', () => { pm.response.to.have.status(200); pm.collectionVariables.set('tokenB', pm.response.json().token); });"] } }]
+        },
+        {
+          "name": "B · Create employee (201)", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{tokenB}}" }], "body": { "mode": "urlencoded", "urlencoded": [
+            { "key": "first_name", "value": "Blake", "type": "text" }, { "key": "last_name", "value": "Sample", "type": "text" }, { "key": "email", "value": "blake.{{runId}}@example.test", "type": "text" }, { "key": "position", "value": "Analyst", "type": "text" }, { "key": "salary", "value": "70000", "type": "text" }, { "key": "date_of_joining", "value": "2026-02-20", "type": "text" }, { "key": "department", "value": "Operations", "type": "text" }
+          ] }, "url": "{{baseUrl}}/api/v1/emp/employees" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('User B creates own employee', () => { pm.response.to.have.status(201); pm.collectionVariables.set('employeeB', pm.response.json().employee._id); });"] } }]
+        },
+        {
+          "name": "B · List contains B only (200)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenB}}" }], "url": "{{baseUrl}}/api/v1/emp/employees" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('User B cannot see User A records', () => { pm.response.to.have.status(200); const emails = pm.response.json().employees.map(e => e.email); pm.expect(emails).to.have.lengthOf(1); pm.expect(emails[0]).to.include('blake.'); });"] } }]
+        },
+        {
+          "name": "B · Search only own department (200)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenB}}" }], "url": "{{baseUrl}}/api/v1/emp/employees/search?department=Engineering" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Search does not reveal another owner', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().employees).to.have.lengthOf(0); });"] } }]
+        },
+        {
+          "name": "B · Cannot read A employee (404)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tokenB}}" }], "url": "{{baseUrl}}/api/v1/emp/employees/{{employeeA}}" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Cross-owner read returns 404', () => pm.response.to.have.status(404));"] } }]
+        },
+        {
+          "name": "B · Cannot update A employee (404)", "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{tokenB}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"first_name\": \"Changed\",\n  \"last_name\": \"Sample\",\n  \"email\": \"changed@example.test\",\n  \"position\": \"Analyst\",\n  \"salary\": 70000,\n  \"date_of_joining\": \"2026-02-20\",\n  \"department\": \"Operations\"\n}" }, "url": "{{baseUrl}}/api/v1/emp/employees/{{employeeA}}" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Cross-owner update returns 404', () => pm.response.to.have.status(404));"] } }]
+        },
+        {
+          "name": "B · Cannot delete A employee (404)", "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{tokenB}}" }], "url": "{{baseUrl}}/api/v1/emp/employees?eid={{employeeA}}" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Cross-owner delete returns 404', () => pm.response.to.have.status(404));"] } }]
+        },
+        {
+          "name": "A · Delete own employee (204)", "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }], "url": "{{baseUrl}}/api/v1/emp/employees?eid={{employeeA}}" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Owner can delete employee and photo', () => pm.response.to.have.status(204));"] } }]
+        },
+        {
+          "name": "B · Delete own employee (204)", "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{tokenB}}" }], "url": "{{baseUrl}}/api/v1/emp/employees?eid={{employeeB}}" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Owner can delete employee', () => pm.response.to.have.status(204));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "03 · Failure cases",
+      "item": [
+        {
+          "name": "Invalid login (401)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"username\": \"missing-user\",\n  \"password\": \"wrong-password\"\n}" }, "url": "{{baseUrl}}/api/v1/user/login" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Invalid credentials return 401', () => pm.response.to.have.status(401));"] } }]
+        },
+        {
+          "name": "Invalid signup fields (400)", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"username\": \"x\",\n  \"email\": \"not-an-email\",\n  \"password\": \"short\"\n}" }, "url": "{{baseUrl}}/api/v1/user/signup" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Invalid signup is rejected with validation details', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().details).to.be.an('array'); });"] } }]
+        },
+        {
+          "name": "Missing token (401)", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/emp/employees" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Protected API requires a token', () => pm.response.to.have.status(401));"] } }]
+        },
+        {
+          "name": "Invalid token (401)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer invalid.token.value" }], "url": "{{baseUrl}}/api/v1/emp/employees" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Invalid token is rejected', () => pm.response.to.have.status(401));"] } }]
+        },
+        {
+          "name": "Wrong picture type (400)", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }], "body": { "mode": "formdata", "formdata": [
+            { "key": "first_name", "value": "Wrong", "type": "text" }, { "key": "last_name", "value": "Type", "type": "text" }, { "key": "email", "value": "wrong.{{runId}}@example.test", "type": "text" }, { "key": "position", "value": "Tester", "type": "text" }, { "key": "salary", "value": "50000", "type": "text" }, { "key": "date_of_joining", "value": "2026-01-15", "type": "text" }, { "key": "department", "value": "Quality", "type": "text" }, { "key": "profile_picture", "type": "file", "src": "postman/fixtures/invalid.txt" }
+          ] }, "url": "{{baseUrl}}/api/v1/emp/employees" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Non-image file rejected', () => pm.response.to.have.status(400));"] } }]
+        },
+        {
+          "name": "Picture over 2 MB (400)", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{tokenA}}" }], "body": { "mode": "formdata", "formdata": [
+            { "key": "first_name", "value": "Large", "type": "text" }, { "key": "last_name", "value": "Image", "type": "text" }, { "key": "email", "value": "large.{{runId}}@example.test", "type": "text" }, { "key": "position", "value": "Tester", "type": "text" }, { "key": "salary", "value": "50000", "type": "text" }, { "key": "date_of_joining", "value": "2026-01-15", "type": "text" }, { "key": "department", "value": "Quality", "type": "text" }, { "key": "profile_picture", "type": "file", "src": "postman/fixtures/oversize.png" }
+          ] }, "url": "{{baseUrl}}/api/v1/emp/employees" }, "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Oversized image rejected', () => pm.response.to.have.status(400));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "04 · Optional rate-limit demonstration (run last)",
+      "item": [{
+        "name": "Eleven failed logins from this IP",
+        "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"username\": \"rate-limit-demo-{{runId}}\",\n  \"password\": \"incorrect-password\"\n}" }, "url": "{{baseUrl}}/api/v1/user/login" },
+        "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Requests are rate limited after repeated failures', () => pm.expect(pm.response.code).to.be.oneOf([401, 429]));"] } }]
+      }],
+      "description": "Set the request count to 11 in Collection Runner (or repeat the request 11 times). This deliberately locks login/signup from the same client IP for 15 minutes; run only after the other checks and restart the backend to clear the in-memory limiter during local practice."
+    }
+  ]
+}
