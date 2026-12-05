@@ -1,0 +1,14 @@
+const router = require('express').Router();
+const authenticate = require('../middleware/auth');
+const validate = require('../middleware/validate');
+const { employee, idParam, deleteId } = require('../validators');
+const handlers = require('../controllers/employees');
+const upload = require('../middleware/upload');
+router.use(authenticate);
+router.get('/employees', handlers.list);
+router.get('/employees/search', handlers.search);
+router.post('/employees', upload.single('profile_picture'), employee, validate, handlers.create);
+router.get('/employees/:eid', idParam, validate, handlers.get);
+router.put('/employees/:eid', idParam, upload.single('profile_picture'), employee, validate, handlers.update);
+router.delete('/employees', deleteId, validate, handlers.remove);
+module.exports = router;
