@@ -4,7 +4,7 @@ A secure employee management REST API carried forward from Assignment 1 and exte
 
 ## Setup
 
-Use Node.js 20 or newer. Run `npm install`, copy `.env.example` to `.env`, set `MONGODB_URI`, `JWT_SECRET` (32+ characters), and the frontend `CORS_ORIGIN`, then run `npm start`. The database is named `comp3123_assignment2`. Use `npm run dev` during development.
+Use Node.js 20 or newer. Run `npm install`, copy `.env.example` to `.env`, set `MONGODB_URI`, `JWT_SECRET` (32+ characters), and the frontend `CORS_ORIGIN`, then run `npm start`. The database is named `comp3123_assignment1` to match the course employee schema and Compose database. Use `npm run dev` during development.
 
 ## Environment variables
 
@@ -47,3 +47,5 @@ The collection covers endpoint success and common validation/authentication erro
 ## Project structure
 
 `src/config` database setup; `src/models` User and Employee; `src/routes` and `src/controllers` endpoints; `src/middleware` auth, validation, and errors; `src/validators` request rules; `src/utils` logging; `postman/` the importable collection.
+
+
