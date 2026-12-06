@@ -14,6 +14,7 @@ app.use(helmet());
 app.use(cors({ origin: process.env.CORS_ORIGIN || 'http://localhost:5173', allowedHeaders: ['Content-Type', 'Authorization'], methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'] }));
 app.use((req, res, next) => { res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); next(); });
 app.use(compression());
+app.use(express.urlencoded({ extended: false, limit: '20kb' }));
 app.use(express.json({ limit: '20kb' }));
 app.use(morgan('combined', { stream }));
 app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads'), { dotfiles: 'deny', index: false, fallthrough: false }));
@@ -25,3 +26,4 @@ app.use(notFound);
 app.use(errorHandler);
 app.on('ready', () => log('info', 'Application ready'));
 module.exports = app;
+
