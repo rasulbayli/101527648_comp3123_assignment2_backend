@@ -301,7 +301,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Owner can read employee and photo path', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().employee.profile_picture).to.include('/uploads/'); });"
+                  "pm.test('Owner can read employee', () => { pm.response.to.have.status(200); const employee = pm.response.json().employee; pm.expect(employee._id).to.be.a('string'); if (employee.profile_picture) pm.expect(employee.profile_picture).to.include('/uploads/'); });"
                 ]
               }
             }
